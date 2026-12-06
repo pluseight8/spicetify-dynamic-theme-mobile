@@ -34,6 +34,19 @@ public class DynamicPaletteTest {
         }
     }
 
+    @Test public void randomizedPaletteContrast() {
+        java.util.Random random = new java.util.Random(42);
+        for (int i = 0; i < 10_000; i++) {
+            int cover = 0xff000000 | random.nextInt(1 << 24);
+            for (String mode : new String[]{DynamicPalette.DARK, DynamicPalette.LIGHT}) {
+                Map<String, Integer> roles = DynamicPalette.roles(mode, cover);
+                assertEquals(15, roles.size());
+                assertTrue(ArgbColors.contrast(roles.get("text"), roles.get("main")) >= 4.5);
+                assertTrue(ArgbColors.contrast(roles.get("on-button"), roles.get("button")) >= 4.5);
+            }
+        }
+    }
+
     @Test public void redGuard() {
         assertTrue(DynamicPalette.redDominant(0xffff0000));
         assertFalse(DynamicPalette.redDominant(0xff1122cc));

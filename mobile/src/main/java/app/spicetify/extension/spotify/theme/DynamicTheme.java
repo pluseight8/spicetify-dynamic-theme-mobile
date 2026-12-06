@@ -3,6 +3,8 @@ package app.spicetify.extension.spotify.theme;
 import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.service.media.MediaBrowserService;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.media.MediaMetadata;
@@ -112,7 +114,13 @@ final class DynamicTheme {
     private static void connect(Context context) {
         final int serial = ++connection;
         try {
-            browser = new MediaBrowser(context, new ComponentName(context.getPackageName(), SERVICE),
+            ComponentName service = new ComponentName(context.getPackageName(), SERVICE);
+            if (context.getPackageManager().resolveService(
+                    new Intent(MediaBrowserService.SERVICE_INTERFACE).setComponent(service), 0) == null) {
+                Log.w(TAG, "Spotify media browser service is unavailable");
+                return;
+            }
+            browser = new MediaBrowser(context, service,
                     new MediaBrowser.ConnectionCallback() {
                         @Override public void onConnected() {
                             if (serial != connection || browser == null) return;
@@ -171,9 +179,16 @@ final class DynamicTheme {
     private static void publish(MediaMetadata metadata) {
         Activity activity = foreground.get();
         if (activity == null || !DynamicPalette.enabled(kind)) return;
-        String key = DynamicArtwork.key(metadata);
-        Bitmap embedded = DynamicArtwork.embedded(metadata);
-        String uri = DynamicArtwork.uri(metadata);
+        final String key, uri;
+        final Bitmap embedded;
+        try {
+            key = DynamicArtwork.key(metadata);
+            embedded = DynamicArtwork.embedded(metadata);
+            uri = DynamicArtwork.uri(metadata);
+        } catch (RuntimeException | OutOfMemoryError error) {
+            Log.w(TAG, "Could not read playback metadata", error);
+            return;
+        }
         if (key.equals(lastKey) && (embedded == null || lastEmbedded)) return;
         lastKey = key;
         lastEmbedded = embedded != null;
@@ -193,9 +208,13 @@ final class DynamicTheme {
                 Activity current = foreground.get();
                 if (request != generation || current == null || !mode.equals(kind)
                         || !mode.equals(ThemeState.load(current).kind)) return;
-                art = loaded;
-                if (backdrop != null) backdrop.update(loaded);
-                ThemeRuntime.refreshDynamic(current, mode, loaded.accent);
+                try {
+                    art = loaded;
+                    if (backdrop != null) backdrop.update(loaded);
+                    ThemeRuntime.refreshDynamic(current, mode, loaded.accent);
+                } catch (RuntimeException | OutOfMemoryError error) {
+                    Log.w(TAG, "Could not update dynamic artwork", error);
+                }
             });
         });
     }

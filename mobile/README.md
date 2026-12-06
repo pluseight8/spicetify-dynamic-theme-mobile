@@ -21,7 +21,9 @@ It is not a desktop CSS theme, an APK, or a separately loadable Marketplace exte
   Compose recomposition are not yet implemented.
 - No changes to playback entitlements, authentication, subscription logic, or network permissions.
 
-**Source prototype only.** No Android build, patched APK or device run has been verified here.
+**Source prototype only.** A standalone javac smoke harness passed basic assertions and 20,000
+seeded dark/light palette cases using the exact Git blobs of DynamicPalette and upstream ArgbColors.
+No Android Gradle build, patched APK or device run has been verified here.
 Do not publish this as a working release until the build and device checks pass.
 
 ## Build from Linux

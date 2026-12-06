@@ -17,12 +17,12 @@ public final class StudioArtwork {
         boolean owned = source == null;
         if (owned) source = DynamicArtwork.download(DynamicArtwork.uri(metadata));
         if (source == null || source.isRecycled()) return null;
-        Bitmap scaled = null, soft = null;
+        Bitmap scaled = null, soft = null, cover = null;
         try {
             float ratio = Math.min(1f, 384f / Math.max(source.getWidth(), source.getHeight()));
             scaled = Bitmap.createScaledBitmap(source, Math.max(1, Math.round(source.getWidth() * ratio)),
                     Math.max(1, Math.round(source.getHeight() * ratio)), true);
-            Bitmap cover = scaled.copy(Bitmap.Config.ARGB_8888, false);
+            cover = scaled.copy(Bitmap.Config.ARGB_8888, false);
             if (cover == null) return null;
             soft = Bitmap.createScaledBitmap(cover, 128, 128, true);
             int[] pixels = new int[128 * 128];
@@ -31,7 +31,7 @@ public final class StudioArtwork {
             Bitmap glow = ThemeBackground.blur(soft, 14);
             return new StudioArtwork(cover, glow, accent);
         } finally {
-            if (soft != null && soft != source && soft != scaled) soft.recycle();
+            if (soft != null && soft != source && soft != scaled && soft != cover) soft.recycle();
             if (scaled != null && scaled != source) scaled.recycle();
             if (owned) source.recycle();
         }

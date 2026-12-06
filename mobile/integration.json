@@ -210,5 +210,11 @@
       "description = line(context, 14, SpotifyStyle.SUBDUED, 2);",
       "description = line(context, 14, SpotifyStyle.secondary(), 2);"
     ]
+  ],
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/settings/SpicetifySettingsScreen.java": [
+    [
+      "        if (InstalledPatches.themeColors()) ThemeSettings.build(this, content);",
+      "        if (InstalledPatches.themeColors()) {\n            ThemeSettings.build(this, content);\n            if (app.spicetify.extension.spotify.theme.ThemeRuntime.supported()) {\n                SpotifyStyle.actionRow(content, \"Now Playing Studio\",\n                        \"Lyrics, album ambience and track-analysis visualizer\", view -> StudioScreen.open(activity));\n            }\n        }"
+    ]
   ]
 }

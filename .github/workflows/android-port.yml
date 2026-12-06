@@ -2,7 +2,7 @@ name: Android port
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/native-android]
+    branches: [main, feature/native-android, feature/mobile-studio]
     paths:
       - 'mobile/**'
       - '.github/workflows/android-port.yml'

@@ -95,7 +95,7 @@ final class DynamicArtwork {
         return DynamicArtworkUrl.allowedUrl(value);
     }
 
-    private static Bitmap download(String uri) throws IOException {
+    static Bitmap download(String uri) throws IOException {
         String url = allowedUrl(uri);
         if (url == null) return null;
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();

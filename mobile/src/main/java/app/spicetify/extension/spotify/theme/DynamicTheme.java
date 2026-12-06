@@ -33,6 +33,7 @@ final class DynamicTheme {
     private static WeakReference<View> target = new WeakReference<>(null);
     private static Drawable originalBackground;
     private static DynamicBackdrop backdrop;
+    private static DynamicViewTheme viewTheme;
     private static MediaBrowser browser;
     private static MediaController controller;
     private static MediaController.Callback callback;
@@ -79,7 +80,10 @@ final class DynamicTheme {
                 kind = next;
             }
             attach(activity);
-            if (changed) ThemeRuntime.refreshDynamic(activity, kind, art.accent);
+            if (changed) {
+                ThemeRuntime.refreshDynamic(activity, kind, art.accent);
+                if (viewTheme != null) viewTheme.refresh();
+            }
             if (browser == null) connect(activity.getApplicationContext());
         } catch (RuntimeException error) {
             Log.w(TAG, "Dynamic theme unavailable", error);
@@ -100,9 +104,12 @@ final class DynamicTheme {
         view.setBackground(backdrop);
         backdrop.update(art);
         backdrop.start();
+        viewTheme = new DynamicViewTheme(activity, view, DynamicPalette.light(kind));
+        viewTheme.start();
     }
 
     private static void detach() {
+        if (viewTheme != null) { viewTheme.stop(); viewTheme = null; }
         View view = target.get();
         if (backdrop != null) backdrop.stop();
         if (view != null && view.getBackground() == backdrop) view.setBackground(originalBackground);
@@ -212,6 +219,7 @@ final class DynamicTheme {
                     art = loaded;
                     if (backdrop != null) backdrop.update(loaded);
                     ThemeRuntime.refreshDynamic(current, mode, loaded.accent);
+                    if (viewTheme != null) viewTheme.refresh();
                 } catch (RuntimeException | OutOfMemoryError error) {
                     Log.w(TAG, "Could not update dynamic artwork", error);
                 }

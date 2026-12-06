@@ -3,12 +3,13 @@ package app.spicetify.extension.spotify.theme;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.MediaMetadata;
-import android.net.Uri;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Locale;
 
 /** Local cover decoding, with a bounded anonymous HTTPS fallback to Spotify's artwork CDN. */
@@ -86,13 +87,17 @@ final class DynamicArtwork {
             String id = value.substring("spotify:image:".length());
             return id.matches("[a-fA-F0-9]{40}") ? "https://i.scdn.co/image/" + id : null;
         }
-        Uri uri = Uri.parse(value);
-        String host = uri.getHost();
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null || uri.getUserInfo() != null
-                || (uri.getPort() != -1 && uri.getPort() != 443)) return null;
-        host = host.toLowerCase(Locale.ROOT);
-        if (!host.equals("i.scdn.co") && !host.equals("mosaic.scdn.co")) return null;
-        return value;
+        try {
+            URI uri = new URI(value);
+            String host = uri.getHost();
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null || uri.getUserInfo() != null
+                    || (uri.getPort() != -1 && uri.getPort() != 443)) return null;
+            host = host.toLowerCase(Locale.ROOT);
+            if (!host.equals("i.scdn.co") && !host.equals("mosaic.scdn.co")) return null;
+            return uri.toASCIIString();
+        } catch (URISyntaxException invalid) {
+            return null;
+        }
     }
 
     private static Bitmap download(String uri) throws IOException {

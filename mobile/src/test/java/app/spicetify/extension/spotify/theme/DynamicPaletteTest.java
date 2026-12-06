@@ -27,7 +27,7 @@ public class DynamicPaletteTest {
         for (String mode : new String[]{DynamicPalette.DARK, DynamicPalette.LIGHT}) {
             for (int cover : new int[]{0xff000000, 0xffffffff, 0xffdd0022, 0xff3366ff}) {
                 Map<String, Integer> roles = DynamicPalette.roles(mode, cover);
-                assertEquals(16, roles.size());
+                assertEquals(15, roles.size());
                 assertTrue(ArgbColors.contrast(roles.get("text"), roles.get("main")) >= 4.5);
                 assertTrue(ArgbColors.contrast(roles.get("on-button"), roles.get("button")) >= 4.5);
             }

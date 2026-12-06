@@ -1,0 +1,48 @@
+{
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/theme/ThemePresets.java": [
+    [
+      "            new Preset(OLED, \"OLED\"),",
+      "            new Preset(OLED, \"OLED\"),\n            new Preset(DynamicPalette.DARK, \"DefaultDynamic (dark)\"),\n            new Preset(DynamicPalette.LIGHT, \"DefaultDynamic (light, experimental)\"),\n            new Preset(DynamicPalette.DARK_STATIC, \"DefaultDynamic (dark, static)\"),\n            new Preset(DynamicPalette.LIGHT_STATIC, \"DefaultDynamic (light, static, experimental)\"),"
+    ],
+    [
+      "        switch (kind) {",
+      "        if (DynamicPalette.enabled(kind)) return DynamicPalette.roles(kind, DynamicPalette.FALLBACK);\n        switch (kind) {"
+    ]
+  ],
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/theme/ThemeRuntime.java": [
+    [
+      "            Map<String, Integer> colors = roleColors(application, ThemeState.load(application));\n            boolean image = ThemeBackground.hasImage(application);",
+      "            ThemeState.Selection selected = ThemeState.load(application);\n            Map<String, Integer> colors = roleColors(application, selected);\n            boolean image = ThemeBackground.hasImage(application) || DynamicPalette.enabled(selected.kind);"
+    ],
+    [
+      "            Map<String, Integer> values = values(colors, image != null);",
+      "            boolean background = image != null || DynamicPalette.enabled(selection.kind);\n            Map<String, Integer> values = values(colors, background);"
+    ],
+    [
+      "            follow(colors, values, image != null);\n            ThemeState.save(context, selection);\n            return true;",
+      "            follow(colors, values, background);\n            ThemeState.save(context, selection);\n            DynamicTheme.selectionChanged();\n            return true;"
+    ],
+    [
+      "    /** A role's color in the theme in use, or {@code stock} where the theme keeps Spotify's. */",
+      "    /** Update a selected dynamic palette without saving preferences or replacing a background file.\n     * Newly bound views and palette consumers see the new roles; already cached UI may need rebinding.\n     */\n    static boolean refreshDynamic(Context context, String kind, int accent) {\n        try {\n            if (!supported() || !DynamicPalette.enabled(kind)\n                    || !kind.equals(ThemeState.load(context).kind) || ThemeRoleMap.load().isEmpty()) return false;\n            Map<String, Integer> colors = DynamicPalette.roles(kind, accent);\n            if (roles.equals(colors)) return true;\n            Map<String, Integer> values = values(colors, true);\n            load(context.getApplicationContext(), values);\n            follow(colors, values, true);\n            return true;\n        } catch (Exception error) {\n            Log.w(TAG, \"Dynamic palette could not be applied\", error);\n            return false;\n        }\n    }\n\n    /** A role's color in the theme in use, or {@code stock} where the theme keeps Spotify's. */"
+    ],
+    [
+      "                ThemeBackground.applyTo(activity);",
+      "                if (!DynamicPalette.enabled(ThemeState.load(activity).kind)) ThemeBackground.applyTo(activity);"
+    ],
+    [
+      "        @Override public void onActivityResumed(Activity activity) {}\n        @Override public void onActivityPaused(Activity activity) {}",
+      "        @Override public void onActivityResumed(Activity activity) { DynamicTheme.resume(activity); }\n        @Override public void onActivityPaused(Activity activity) { DynamicTheme.pause(activity); }"
+    ],
+    [
+      "        @Override public void onActivityDestroyed(Activity activity) {}",
+      "        @Override public void onActivityDestroyed(Activity activity) { DynamicTheme.pause(activity); }"
+    ]
+  ],
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/settings/ThemeSettings.java": [
+    [
+      "                + \"Some screens and hardcoded colors keep Spotify's own colors.\"));",
+      "                + \"Some screens and hardcoded colors keep Spotify's own colors.\"));\n        content.addView(intro(activity, \"DefaultDynamic follows the playing cover. Static variants disable motion, not color changes. Light mode is experimental.\"));"
+    ]
+  ]
+}

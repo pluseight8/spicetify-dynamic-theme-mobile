@@ -1,36 +1,38 @@
 package app.spicetify.extension.spotify.theme;
 
 import android.animation.ValueAnimator;
-import android.annotation.TargetApi;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
-import android.graphics.ColorMatrix;
-import android.graphics.ColorMatrixColorFilter;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
-import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-/** Low-resolution cover warp with crossfades. A native approximation, not a byte-for-byte Kawarp port. */
+/** Kawarp-backed backdrop. API 33+ uses AGSL, older/software canvases use a bounded CPU renderer. */
 final class DynamicBackdrop extends Drawable {
-    private static final long TRANSITION = 650;
-    private static final long FRAME_MS = 33; // Cap at 30 fps; never rebuild resources per frame.
+    private static final long TRANSITION = 2000, GPU_FRAME_MS = 33, CPU_FRAME_MS = 100;
+    private static final int CPU_SIZE = 80;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final ExecutorService CPU = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "DefaultDynamicKawarp"); t.setDaemon(true); return t;
+    });
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Runnable frame = this::invalidateSelf;
     private final PowerManager power;
-    private final boolean light;
-    private final boolean animated;
+    private final boolean light, animated;
     private Layer previous, current;
-    private long changedAt;
+    private long changedAt, startedAt;
     private boolean running;
     private int opacity = 255;
 
@@ -43,12 +45,12 @@ final class DynamicBackdrop extends Drawable {
     void update(DynamicArtwork artwork) {
         unscheduleSelf(frame);
         previous = current;
-        current = artwork.bitmap == null ? null : new Layer(artwork, light);
+        current = artwork.texture(light) == null ? null : new Layer(artwork);
         changedAt = SystemClock.uptimeMillis();
         invalidateSelf();
     }
 
-    void start() { running = true; invalidateSelf(); }
+    void start() { running = true; startedAt = SystemClock.uptimeMillis(); invalidateSelf(); }
     void stop() { running = false; unscheduleSelf(frame); previous = null; }
 
     @Override public void draw(Canvas canvas) {
@@ -57,104 +59,93 @@ final class DynamicBackdrop extends Drawable {
         long now = SystemClock.uptimeMillis();
         boolean motion = running && animated && ValueAnimator.areAnimatorsEnabled()
                 && (power == null || !power.isPowerSaveMode());
-        float fraction = motion ? Math.min(1f, (now - changedAt) / (float) TRANSITION) : 1f;
-        fraction = fraction * fraction * (3 - 2 * fraction);
+        float fraction = motion ? (float) KawarpMath.smooth((now - changedAt) / (double) TRANSITION) : 1f;
+        float time = motion ? (now - startedAt) / 1000f : 0f;
+        boolean gpu = Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated();
         if (fraction >= 1f) previous = null;
         canvas.save();
         canvas.translate(b.left, b.top);
         paint.setShader(null);
-        paint.setColorFilter(null);
         paint.setColor(light ? 0xffffffff : 0xff0a0a0a);
         paint.setAlpha(opacity);
         canvas.drawRect(0, 0, b.width(), b.height(), paint);
-        float time = motion ? (now % 120000L) / 1000f : 0f;
-        if (previous != null) drawLayer(canvas, previous, b.width(), b.height(), time, 1 - fraction);
-        if (current != null) drawLayer(canvas, current, b.width(), b.height(), time, fraction);
+        if (previous != null) drawLayer(canvas, previous, b.width(), b.height(), time, 1f, gpu, motion);
+        if (current != null) drawLayer(canvas, current, b.width(), b.height(), time, fraction, gpu, motion);
+        else if (previous != null) {
+            paint.setShader(null);
+            paint.setColor(light ? 0xffffffff : 0xff0a0a0a);
+            paint.setAlpha(Math.round(opacity * fraction));
+            canvas.drawRect(0, 0, b.width(), b.height(), paint);
+        }
         paint.setShader(null);
-        paint.setColorFilter(null);
         canvas.restore();
         unscheduleSelf(frame);
-        if (motion && (current != null || previous != null)) scheduleSelf(frame, now + FRAME_MS);
+        boolean fallback = !gpu || (current != null && current.failed) || (previous != null && previous.failed);
+        if (motion && (current != null || previous != null)) {
+            scheduleSelf(frame, now + (fallback ? CPU_FRAME_MS : GPU_FRAME_MS));
+        }
     }
 
-    private void drawLayer(Canvas canvas, Layer layer, int w, int h, float time, float fraction) {
+    private void drawLayer(Canvas canvas, Layer layer, int w, int h, float time, float fraction, boolean gpu, boolean motion) {
         if (fraction <= 0) return;
-        float scale = Math.max((float) w / layer.bitmap.getWidth(), (float) h / layer.bitmap.getHeight());
-        scale *= 1.15f;
-        layer.matrix.setScale(scale, scale);
-        layer.matrix.postTranslate((w - layer.bitmap.getWidth() * scale) / 2f,
-                (h - layer.bitmap.getHeight() * scale) / 2f);
-        layer.shader.setLocalMatrix(layer.matrix);
-        Shader shader = layer.shader;
-        if (Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated() && !layer.failed) {
+        paint.setAlpha(Math.round(opacity * fraction));
+        if (gpu && !layer.failed) {
             try {
-                if (layer.warp == null) layer.warp = new Warp(layer.shader);
-                shader = layer.warp.shader(w, h, time);
+                if (layer.warp == null) layer.warp = new KawarpShader(layer.shader, layer.artwork.accent, light);
+                Shader shader = layer.warp.update(w, h, time);
+                paint.setShader(shader);
+                canvas.drawRect(0, 0, w, h, paint);
+                return;
             } catch (RuntimeException error) {
                 layer.failed = true;
             }
         }
-        if (shader == layer.shader && time != 0) {
-            // Animated, inexpensive fallback for Android 11–12 or unsupported GPU drivers.
-            layer.matrix.postTranslate((float) Math.sin(time * 0.29) * w * 0.035f,
-                    (float) Math.cos(time * 0.23) * h * 0.035f);
-            layer.shader.setLocalMatrix(layer.matrix);
+        paint.setShader(null);
+        requestCpu(layer, time, motion);
+        if (layer.cpuFrame != null) {
+            canvas.drawBitmap(layer.cpuFrame, null, new Rect(0, 0, w, h), paint);
         }
-        paint.setShader(shader);
-        paint.setColorFilter(layer.filter);
-        paint.setAlpha(Math.round(layer.alpha * fraction * opacity));
-        canvas.drawRect(0, 0, w, h, paint);
+    }
+
+    private void requestCpu(Layer layer, float time, boolean motion) {
+        if (!running || layer.pending || (!motion && layer.cpuFrame != null && layer.lastTime == 0f)) return;
+        if (motion && layer.cpuFrame != null && Math.abs(time - layer.lastTime) < .09f) return;
+        layer.pending = true;
+        CPU.execute(() -> {
+            Bitmap result = null;
+            try {
+                int[] pixels = KawarpMath.frame(layer.artwork.data(light), CPU_SIZE, CPU_SIZE, time, layer.artwork.accent, light);
+                result = Bitmap.createBitmap(pixels, CPU_SIZE, CPU_SIZE, Bitmap.Config.ARGB_8888);
+            } catch (RuntimeException | OutOfMemoryError ignored) {}
+            Bitmap next = result;
+            MAIN.post(() -> {
+                layer.pending = false;
+                if (layer != current && layer != previous || !running) return;
+                if (next != null) {
+                    layer.cpuFrame = next;
+                    layer.lastTime = time;
+                    invalidateSelf();
+                }
+            });
+        });
     }
 
     @Override public void setAlpha(int alpha) { opacity = alpha; invalidateSelf(); }
     @Override public void setColorFilter(ColorFilter filter) { /* Artwork tint is controlled by the palette. */ }
     @Override public int getOpacity() { return opacity == 255 ? PixelFormat.OPAQUE : PixelFormat.TRANSLUCENT; }
 
-    private static final class Layer {
-        final Bitmap bitmap;
+    private final class Layer {
+        final DynamicArtwork artwork;
         final BitmapShader shader;
-        final Matrix matrix = new Matrix();
-        final ColorMatrixColorFilter filter;
-        final float alpha;
-        Warp warp;
-        boolean failed;
+        KawarpShader warp;
+        boolean failed, pending;
+        Bitmap cpuFrame;
+        float lastTime = -1f;
 
-        Layer(DynamicArtwork artwork, boolean light) {
-            bitmap = artwork.bitmap;
-            shader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            int c = artwork.accent;
-            double luma = ArgbColors.luminance(c);
-            boolean red = DynamicPalette.redDominant(c);
-            alpha = red ? 0.32f : light ? 0.30f : (float) (0.4 - 0.3 * luma);
-            float brightness = red ? 0.85f : light ? 0.92f : (float) (0.9 - 0.5 * luma);
-            ColorMatrix matrix = new ColorMatrix();
-            matrix.setSaturation(red ? 0.85f : light ? 1.15f : 0.9f);
-            matrix.postConcat(new ColorMatrix(new float[]{
-                    brightness,0,0,0,0, 0,brightness,0,0,0, 0,0,brightness,0,0, 0,0,0,1,0}));
-            filter = new ColorMatrixColorFilter(matrix);
-        }
-    }
-
-    @TargetApi(33)
-    private static final class Warp {
-        private static final String AGSL =
-                "uniform shader cover; uniform float2 extent; uniform float time;\n"
-                + "half4 main(float2 p) {\n"
-                + "  float2 uv = p / extent;\n"
-                + "  float2 d = uv - 0.5;\n"
-                + "  float a = 0.23 * sin(time * 0.31 + length(d) * 5.0);\n"
-                + "  float2 q = float2(cos(a)*d.x-sin(a)*d.y, sin(a)*d.x+cos(a)*d.y) + 0.5;\n"
-                + "  q += 0.075 * float2(sin(uv.y*6.0+time*0.37), cos(uv.x*5.0-time*0.28));\n"
-                + "  return cover.eval(clamp(q, float2(0.0), float2(1.0))*extent);\n"
-                + "}\n";
-        final RuntimeShader runtime = new RuntimeShader(AGSL);
-
-        Warp(BitmapShader cover) { runtime.setInputShader("cover", cover); }
-
-        Shader shader(int width, int height, float time) {
-            runtime.setFloatUniform("extent", width, height);
-            runtime.setFloatUniform("time", time);
-            return runtime;
+        Layer(DynamicArtwork artwork) {
+            this.artwork = artwork;
+            shader = new BitmapShader(artwork.texture(light), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            if (Build.VERSION.SDK_INT >= 33) shader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
         }
     }
 }

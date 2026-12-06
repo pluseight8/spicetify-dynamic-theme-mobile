@@ -16,15 +16,27 @@ import java.util.Locale;
 final class DynamicArtwork {
     private static final int SIZE = 256;
     private static final int MAX_BYTES = 4 * 1024 * 1024;
-    final Bitmap bitmap;
+    final float[] dark, light;
+    final Bitmap darkTexture, lightTexture;
     final int accent;
 
-    private DynamicArtwork(Bitmap bitmap, int accent) {
-        this.bitmap = bitmap;
+    private DynamicArtwork(float[] dark, float[] light, int accent) {
+        this.dark = dark;
+        this.light = light;
         this.accent = accent;
+        this.darkTexture = bitmap(dark);
+        this.lightTexture = bitmap(light);
     }
 
-    static DynamicArtwork empty() { return new DynamicArtwork(null, DynamicPalette.FALLBACK); }
+    private static Bitmap bitmap(float[] data) {
+        return data == null ? null : Bitmap.createBitmap(KawarpMath.texture(data),
+                KawarpMath.SIZE, KawarpMath.SIZE, Bitmap.Config.ARGB_8888);
+    }
+
+    Bitmap texture(boolean lightMode) { return lightMode ? lightTexture : darkTexture; }
+    float[] data(boolean lightMode) { return lightMode ? light : dark; }
+
+    static DynamicArtwork empty() { return new DynamicArtwork(null, null, DynamicPalette.FALLBACK); }
 
     static String uri(MediaMetadata metadata) {
         if (metadata == null) return null;
@@ -72,8 +84,9 @@ final class DynamicArtwork {
             int[] pixels = new int[software.getWidth() * software.getHeight()];
             software.getPixels(pixels, 0, software.getWidth(), 0, 0, software.getWidth(), software.getHeight());
             int accent = DynamicPalette.extract(pixels);
-            Bitmap soft = ThemeBackground.blur(software, Math.max(2, Math.min(software.getWidth(), software.getHeight()) / 14));
-            return new DynamicArtwork(soft, accent);
+            float[] dark = KawarpMath.prepare(pixels, software.getWidth(), software.getHeight(), accent, false);
+            float[] light = KawarpMath.prepare(pixels, software.getWidth(), software.getHeight(), accent, true);
+            return new DynamicArtwork(dark, light, accent);
         } finally {
             if (software != null && software != small && software != source) software.recycle();
             if (small != null && small != source) small.recycle();

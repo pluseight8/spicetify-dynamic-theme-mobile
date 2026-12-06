@@ -40,9 +40,11 @@ def main():
         if target.exists():
             raise SystemExit(f"Refusing to overwrite {target}")
         copies.append((source, target))
-    notice = checkout / "DEFAULTDYNAMIC-MIT-LICENSE"
-    if notice.exists():
-        raise SystemExit(f"Refusing to overwrite {notice}")
+    notices = [(HERE.parent / "LICENSE", checkout / "DEFAULTDYNAMIC-MIT-LICENSE")]
+    notices += [(source, checkout / source.name) for source in (HERE / "licenses").glob("*-LICENSE")]
+    for source, notice in notices:
+        if notice.exists():
+            raise SystemExit(f"Refusing to overwrite {notice}")
     print(f"Validated {len(changes)} upstream integrations and {len(copies)} new Java files.")
     if args.check:
         return
@@ -51,7 +53,8 @@ def main():
     for source, target in copies:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-    shutil.copy2(HERE.parent / "LICENSE", notice)
+    for source, notice in notices:
+        shutil.copy2(source, notice)
     print("Android port prepared. Preserve upstream GPL-3.0, NOTICE and third-party notices when distributing.")
 
 

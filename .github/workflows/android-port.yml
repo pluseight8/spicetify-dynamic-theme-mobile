@@ -1,0 +1,42 @@
+name: Android port
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/native-android]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/android-port.yml'
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: android-port-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.0.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check Android SDK
+        run: |
+          test -d "$ANDROID_HOME"
+          java -version
+      - name: Build and verify MPP
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          OUTPUT_DIR: ${{ runner.temp }}/defaultdynamic-dist
+        run: bash mobile/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: defaultdynamic-mobile-experimental
+          path: ${{ runner.temp }}/defaultdynamic-dist/
+          if-no-files-found: error
+          retention-days: 7

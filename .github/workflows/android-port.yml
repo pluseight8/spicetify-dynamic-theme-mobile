@@ -40,3 +40,16 @@ jobs:
           path: ${{ runner.temp }}/defaultdynamic-dist/
           if-no-files-found: error
           retention-days: 7
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-diagnostics
+          path: |
+            .mobile-build/upstream.*/extensions/extension/build/test-results/testDebugUnitTest/
+            .mobile-build/upstream.*/extensions/extension/build/reports/tests/testDebugUnitTest/
+            .mobile-build/upstream.*/extensions/extension/build/reports/lint-results-debug.*
+            .mobile-build/upstream.*/patches/build/test-results/test/
+            .mobile-build/upstream.*/patches/build/reports/tests/test/
+          if-no-files-found: warn
+          retention-days: 7

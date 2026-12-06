@@ -91,10 +91,6 @@
       "    static int field() {\n        int base = background();\n        return onColor(base) == Color.BLACK ? blendTowardBlack(base, 12) : lighten(base, 24);\n    }\n\n    private static int blendTowardBlack(int color, int amount) {\n        return Color.rgb(Math.max(0, Color.red(color) - amount), Math.max(0, Color.green(color) - amount),\n                Math.max(0, Color.blue(color) - amount));\n    }\n\n    static int foreground() { return onColor(background()); }\n    static int secondary() { return foreground() == Color.BLACK ? 0xff3d3d3d : SUBDUED; }\n    static int outline() { return foreground() == Color.BLACK ? 0xff616161 : OUTLINE; }\n    static int divider() { return foreground() == Color.BLACK ? 0xffd5d5d5 : DIVIDER; }"
     ],
     [
-      "        window.setNavigationBarColor(background());",
-      "        window.setNavigationBarColor(background());\n        if (Build.VERSION.SDK_INT >= 30 && window.getInsetsController() != null) {\n            int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |\n                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;\n            int bars = onColor(surface()) == Color.BLACK ? android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0;\n            if (foreground() == Color.BLACK) bars |= android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;\n            window.getInsetsController().setSystemBarsAppearance(bars, mask);\n        }"
-    ],
-    [
       "        TextView heading = text(context, title, 18, Color.WHITE, Font.TITLE);",
       "        TextView heading = text(context, title, 18, onColor(surface()), Font.TITLE);"
     ],
@@ -169,6 +165,10 @@
     [
       "radio.setButtonTintList(new ColorStateList(\n                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]}, new int[] {accent(), SUBDUED}));",
       "radio.setButtonTintList(new ColorStateList(\n                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]}, new int[] {accent(), secondary()}));"
+    ],
+    [
+      "        root.setBackgroundColor(background());",
+      "        root.setBackgroundColor(background());\n        // Dialog content is constructed before show(). Its WindowInsetsController is not\n        // guaranteed to exist yet. View flags are valid on the unattached root and are\n        // propagated when it is attached. Leave the stock dark-theme path untouched.\n        if (foreground() == Color.BLACK || onColor(surface()) == Color.BLACK) {\n            int flags = root.getSystemUiVisibility();\n            if (Build.VERSION.SDK_INT >= 23 && onColor(surface()) == Color.BLACK) {\n                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;\n            }\n            if (Build.VERSION.SDK_INT >= 26 && foreground() == Color.BLACK) {\n                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;\n            }\n            root.setSystemUiVisibility(flags);\n        }"
     ]
   ],
   "extensions/extension/src/main/java/app/spicetify/extension/spotify/settings/SpotifySheet.java": [

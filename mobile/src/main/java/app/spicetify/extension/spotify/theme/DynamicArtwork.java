@@ -8,9 +8,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.util.Locale;
 
 /** Local cover decoding, with a bounded anonymous HTTPS fallback to Spotify's artwork CDN. */
 final class DynamicArtwork {
@@ -95,22 +92,7 @@ final class DynamicArtwork {
     }
 
     static String allowedUrl(String value) {
-        if (value == null) return null;
-        if (value.startsWith("spotify:image:")) {
-            String id = value.substring("spotify:image:".length());
-            return id.matches("[a-fA-F0-9]{40}") ? "https://i.scdn.co/image/" + id : null;
-        }
-        try {
-            URI uri = new URI(value);
-            String host = uri.getHost();
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null || uri.getUserInfo() != null
-                    || (uri.getPort() != -1 && uri.getPort() != 443)) return null;
-            host = host.toLowerCase(Locale.ROOT);
-            if (!host.equals("i.scdn.co") && !host.equals("mosaic.scdn.co")) return null;
-            return uri.toASCIIString();
-        } catch (URISyntaxException invalid) {
-            return null;
-        }
+        return DynamicArtworkUrl.allowedUrl(value);
     }
 
     private static Bitmap download(String uri) throws IOException {

@@ -19,7 +19,7 @@ git -C "$WORK" checkout --detach FETCH_HEAD
 python3 "$HERE/prepare.py" "$WORK"
 (
     cd "$WORK"
-    ./gradlew :extensions:extension:testDebugUnitTest :patches:test buildAndroid
+    ./gradlew :extensions:extension:testDebugUnitTest :extensions:extension:lintDebug :patches:test buildAndroid --no-daemon
 )
-echo "Build output (if successful): $WORK/patches/build/libs/"
-find "$WORK/patches/build/libs" -maxdepth 1 -name '*.mpp' -print
+echo "Validating and collecting Morphe Android bundles"
+python3 "$HERE/collect-bundles.py" "$WORK/patches/build/libs" "${OUTPUT_DIR:-$ROOT/.mobile-build/dist}"

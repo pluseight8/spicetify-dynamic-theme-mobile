@@ -134,7 +134,7 @@ final class DynamicViewTheme implements ViewTreeObserver.OnGlobalLayoutListener 
         // No guessed obfuscated IDs and no arbitrary replacement of album art surfaces.
         boolean chrome = name.contains("bottom_bar") || name.contains("navigation_bar") ||
                 name.contains("toolbar") || name.contains("dialog") || name.contains("panel") ||
-                name.contains("sheet") || name.contains("scrim") || name.contains("container");
+                name.contains("sheet") || name.contains("scrim");
         if (!(lyrics || chrome)) return;
         int next;
         if (c == 0xff121212 || (lyrics && c == 0xff000000)) {

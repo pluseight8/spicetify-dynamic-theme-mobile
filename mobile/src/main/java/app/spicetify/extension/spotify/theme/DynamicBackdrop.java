@@ -59,7 +59,8 @@ final class DynamicBackdrop extends Drawable {
         long now = SystemClock.uptimeMillis();
         boolean motion = running && animated && ValueAnimator.areAnimatorsEnabled()
                 && (power == null || !power.isPowerSaveMode());
-        float fraction = motion ? (float) KawarpMath.smooth((now - changedAt) / (double) TRANSITION) : 1f;
+        double progress = Math.max(0, Math.min(1, (now - changedAt) / (double) TRANSITION));
+        float fraction = motion ? (float) (0.5 - 0.5 * Math.cos(Math.PI * progress)) : 1f;
         float time = motion ? (now - startedAt) / 1000f : 0f;
         boolean gpu = Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated();
         if (fraction >= 1f) previous = null;

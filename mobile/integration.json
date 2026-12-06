@@ -161,6 +161,14 @@
     [
       "text(context, description, 14, SUBDUED, Font.REGULAR)",
       "text(context, description, 14, secondary(), Font.REGULAR)"
+    ],
+    [
+      "box.setButtonTintList(new ColorStateList(\n                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]}, new int[] {accent(), SUBDUED}));",
+      "box.setButtonTintList(new ColorStateList(\n                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]}, new int[] {accent(), secondary()}));"
+    ],
+    [
+      "radio.setButtonTintList(new ColorStateList(\n                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]}, new int[] {accent(), SUBDUED}));",
+      "radio.setButtonTintList(new ColorStateList(\n                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]}, new int[] {accent(), secondary()}));"
     ]
   ],
   "extensions/extension/src/main/java/app/spicetify/extension/spotify/settings/SpotifySheet.java": [

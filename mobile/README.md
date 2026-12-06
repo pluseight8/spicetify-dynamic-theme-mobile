@@ -1,35 +1,45 @@
 # DefaultDynamic Mobile — experimental native port
 
-This module overlays the original DefaultDynamic visual behavior onto a pinned revision of
+This module overlays DefaultDynamic onto a pinned revision of
 [Spicetify Android / Morphe patches](https://github.com/spicetify/morphe-patches).
 It is not a desktop CSS theme, an APK, or a separately loadable Marketplace extension.
 
-## Target and status
+## Target and implementation
 
-- Spotify 9.2.4.2644 ARM64, matching the pinned upstream.
-- Android 11+; Android 13+ uses an AGSL warp on a hardware-accelerated Canvas.
-- Four built-in Appearance presets: dark, light, and static variants of each.
-- Observes the existing Spotify MediaBrowser session only while the UI is resumed.
-- Decodes embedded cover art first, with bounded HTTPS fallback to Spotify artwork hosts.
-- Local swatch quantization, HSL color rules and readability adjustments.
-- Blurred album artwork, native animated warp and crossfade; 30 FPS cap, reduced motion
-  and battery saver respected. The shader approximates Kawarp; it is not its exact implementation.
-- Resource overlay and Encore palette updates on new artwork without saving each track as a preference.
-  Existing cached Compose or View colors may not update until navigation or restart.
-- Light mode is experimental: hardcoded white text and other stock colors need further APK-specific hooks.
-- Album release-year row, full lyrics/player/modal parity, exact desktop Kawarp shader and global live
-  Compose recomposition are not yet implemented.
-- No changes to playback entitlements, authentication, subscription logic, or network permissions.
+- Spotify 9.2.4.2644 ARM64; Android 11+.
+- Dark/light and animated/static presets in Spicetify Appearance.
+- Foreground Spotify MediaBrowser observer and bounded cover decoding with stale-request cancellation.
+- Local swatch quantization, HSL palette rules and contrast correction.
+- Actual Kawarp domain-warp and output shader math ported from the pinned MIT source
+  [better-lyrics/kawarp](https://github.com/better-lyrics/kawarp/tree/f4a4b29464d2d045d73748fe3c94aa7e311bc09d).
+  Includes 128x128 tint, eight Kawase blur passes, two-second cosine crossfades, vignette,
+  saturation and dithering. AGSL on Android 13+; bounded asynchronous CPU renderer on older devices.
+  GPU/CPU frame caps are 30/10 FPS, respectively. Static modes and reduced motion stop the loop.
+  Pixel-level equivalence is not yet verified (Android color-space, texture quantization and
+  layer crossfade differ from the desktop WebGL pipeline).
+- Existing Encore palette/resource updates plus an optional Compose snapshot revision binding
+  discovered from retained DEX signatures. Ambiguity disables live invalidation instead of guessing
+  obfuscated names. No activity recreation or forced process restart for track changes.
+- Native View recoloring on palette changes and layout, including identifiable lyrics subtrees,
+  preservation of stateful controls and dark artwork, restoration on detach.
+- Targeted light-mode fixes for Spicetify settings, sheets, Marketplace and system-bar contrast.
+- No changes to playback entitlements, authentication, subscription logic or network permissions.
 
-**Source prototype only.** A standalone javac smoke harness passed basic assertions and 20,000
-seeded dark/light palette cases using the exact Git blobs of DynamicPalette and upstream ArgbColors.
-No Android Gradle build, patched APK or device run has been verified here.
-Do not publish this as a working release until the build and device checks pass.
+## Validation status
+
+Standalone JDK 21 smoke tests passed against exact Git source blobs:
+20,000 seeded dark/light palette cases, plus Kawarp tint, eight-pass blur, deterministic animated
+frames, alpha and invalid dimensions. Integration anchors have been checked against the pinned
+upstream source. Android Gradle/JUnit/Robolectric tests, AGSL compilation on a device, APK patching
+and live Compose/lyrics coverage still require actual Android build and device validation.
+The native lyrics adapter intentionally does not modify lyric data/timing; fully custom Compose
+lyrics, all hardcoded colors, the desktop album/release-year row and exact visual parity remain
+unverified or incomplete. Do not publish this as a stable release before [QA](QA.md).
 
 ## Build from Linux
 
-Install JDK 21, the Android SDK, Git, Python 3 and GitHub CLI. Authenticate for
-Morphe's GitHub Packages as described in upstream CONTRIBUTING.md.
+Install JDK 21, Android SDK, Git, Python 3 and GitHub CLI. Set JAVA_HOME and ANDROID_HOME,
+and authenticate for Morphe's GitHub Packages as described in upstream CONTRIBUTING.md.
 From the theme repository root:
 
 ```sh
@@ -37,41 +47,36 @@ gh auth refresh -h github.com -s read:packages
 GITHUB_ACTOR="$(gh api user --jq .login)" GITHUB_TOKEN="$(gh auth token)" bash mobile/build.sh
 ```
 
-Set JAVA_HOME and ANDROID_HOME before running. The script creates an isolated checkout of
-the exact upstream commit in .mobile-build, validates each integration anchor, adds the
-Java sources and tests, then invokes upstream's Gradle test/build tasks. Never commit tokens.
-The checkout and MPP stay on your machine. Use the resulting patch bundle in Morphe,
-select Theme colors and the necessary settings dependencies, and supply your own compatible
-Spotify APK/APKM. Do not select unrelated patches merely to use this theme.
+The script creates an isolated checkout of the exact upstream commit, validates integration
+anchors, copies Java sources/tests and license notices, runs tests/lint/build and rejects MPP
+archives without a DEX at the root. Successful bundles and SHA-256 checksums go into
+.mobile-build/dist (override with OUTPUT_DIR). Never commit tokens.
 
-To inspect the overlay without building, clone the upstream repository at the revision
-in upstream.json, then run:
+For a dry source integration check:
 
 ```sh
 python3 mobile/prepare.py /path/to/clean/upstream --check
-python3 mobile/prepare.py /path/to/clean/upstream
 ```
 
-After installing a successfully built patched app, open Spicetify → Appearance and select a
-DefaultDynamic preset. Restart once as prompted by upstream. Use Spotify (stock) to disable it.
+Use a successfully built and verified bundle with Morphe, select Theme colors and supply your own
+compatible Spotify APK/APKM. Select a DefaultDynamic preset in Spicetify → Appearance; follow the
+initial restart prompt until initial application is device-tested. Select Spotify to disable it.
 
-## Acceptance checks before release
+For a connected test device:
 
-1. Build the bundle and run upstream tests plus DynamicPaletteTest and DynamicArtworkTest.
-2. Run upstream's verify-artifact.py --theme against the stock and patched APKs.
-3. On Android 11/12 and Android 13+, verify that the media session exposes cover metadata,
-   a cover change updates the background, and late responses cannot overwrite a newer track.
-4. Test no art, local files, podcasts, rapid skips, offline playback, rotation, multiwindow,
-   sleep/wake, light mode, stock themes and disabling/re-enabling the port.
-5. Inspect Home, Search, Library, Now Playing, Lyrics, dialogs and settings for unreadable or
-   unchanged colors. Add exact-version fingerprints where necessary; never guess obfuscated classes.
-6. Profile rendering, memory, battery and resource reloads. Confirm that animations stop when
-   paused, static mode is selected, or battery saver / reduced motion is enabled.
+```sh
+bash mobile/device-check.sh
+```
+
+This checks version, ABI and Android version without changing the device. Follow [QA.md](QA.md) and
+upstream verify-artifact.py for signed APK verification.
 
 ## Attribution and licensing
 
 Original theme: [JulienMaille/spicetify-dynamic-theme](https://github.com/JulienMaille/spicetify-dynamic-theme),
-MIT, Copyright (c) 2021 Julien. The original LICENSE stays intact and is copied into the prepared tree.
-The prepared Morphe source/build is subject to upstream GPL-3.0 and its NOTICE and third-party terms;
-preserve those notices and provide corresponding source when distributing a modified bundle.
-The native warp is an independent approximation; no remote JavaScript or Kawarp source is bundled.
+MIT, Copyright (c) 2021 Julien; the original LICENSE stays intact.
+Kawarp: [better-lyrics/kawarp](https://github.com/better-lyrics/kawarp),
+MIT, Copyright (c) 2026 Better Lyrics; see [KAWARP-MIT-LICENSE](licenses/KAWARP-MIT-LICENSE).
+Both notices are copied into the prepared Morphe source tree. The prepared Morphe source/build is
+subject to GPL-3.0 and upstream NOTICE and third-party terms; preserve those notices and provide
+corresponding source when distributing a modified bundle. No remote JavaScript is loaded.

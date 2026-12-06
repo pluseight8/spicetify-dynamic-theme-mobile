@@ -49,7 +49,9 @@ jobs:
             .mobile-build/upstream.*/extensions/extension/build/test-results/testDebugUnitTest/
             .mobile-build/upstream.*/extensions/extension/build/reports/tests/testDebugUnitTest/
             .mobile-build/upstream.*/extensions/extension/build/reports/lint-results-debug.*
+            .mobile-build/upstream.*/extensions/extension/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
             .mobile-build/upstream.*/patches/build/test-results/test/
             .mobile-build/upstream.*/patches/build/reports/tests/test/
           if-no-files-found: warn
+          include-hidden-files: true
           retention-days: 7

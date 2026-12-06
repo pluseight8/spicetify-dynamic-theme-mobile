@@ -57,7 +57,8 @@ final class DynamicBackdrop extends Drawable {
         Rect b = getBounds();
         if (b.isEmpty()) return;
         long now = SystemClock.uptimeMillis();
-        boolean motion = running && animated && ValueAnimator.areAnimatorsEnabled()
+        boolean motion = running && animated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && ValueAnimator.areAnimatorsEnabled()
                 && (power == null || !power.isPowerSaveMode());
         double progress = Math.max(0, Math.min(1, (now - changedAt) / (double) TRANSITION));
         float fraction = motion ? (float) (0.5 - 0.5 * Math.cos(Math.PI * progress)) : 1f;

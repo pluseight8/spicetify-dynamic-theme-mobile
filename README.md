@@ -1,3 +1,15 @@
+# DefaultDynamic Mobile
+
+Experimental native Android port of DefaultDynamic for Spicetify / Morphe.
+
+See [mobile/README.md](mobile/README.md) for source status, build instructions, compatibility,
+limitations and acceptance tests. The Android port requires a custom patch bundle;
+installing the desktop color.ini alone does not provide dynamic theming on Android.
+
+The original desktop theme and its MIT license are preserved below.
+
+---
+
 # DefaultDynamic for [Spicetify](https://github.com/spicetify/cli) <a href="https://github.com/JulienMaille/spicetify-dynamic-theme/releases/latest"><img src="https://img.shields.io/github/release/JulienMaille/spicetify-dynamic-theme/all.svg"></a>
 
 This is a tweaked version of the Default theme.  

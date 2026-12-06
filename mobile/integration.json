@@ -1,0 +1,220 @@
+{
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/theme/ThemePresets.java": [
+    [
+      "            new Preset(OLED, \"OLED\"),",
+      "            new Preset(OLED, \"OLED\"),\n            new Preset(DynamicPalette.DARK, \"DefaultDynamic (dark)\"),\n            new Preset(DynamicPalette.LIGHT, \"DefaultDynamic (light, experimental)\"),\n            new Preset(DynamicPalette.DARK_STATIC, \"DefaultDynamic (dark, static)\"),\n            new Preset(DynamicPalette.LIGHT_STATIC, \"DefaultDynamic (light, static, experimental)\"),"
+    ],
+    [
+      "        switch (kind) {",
+      "        if (DynamicPalette.enabled(kind)) return DynamicPalette.roles(kind, DynamicPalette.FALLBACK);\n        switch (kind) {"
+    ]
+  ],
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/theme/ThemeRuntime.java": [
+    [
+      "            Map<String, Integer> colors = roleColors(application, ThemeState.load(application));\n            boolean image = ThemeBackground.hasImage(application);",
+      "            ThemeState.Selection selected = ThemeState.load(application);\n            Map<String, Integer> colors = roleColors(application, selected);\n            boolean image = ThemeBackground.hasImage(application) || DynamicPalette.enabled(selected.kind);"
+    ],
+    [
+      "            Map<String, Integer> values = values(colors, image != null);",
+      "            boolean background = image != null || DynamicPalette.enabled(selection.kind);\n            Map<String, Integer> values = values(colors, background);"
+    ],
+    [
+      "            follow(colors, values, image != null);\n            ThemeState.save(context, selection);\n            return true;",
+      "            follow(colors, values, background);\n            ThemeState.save(context, selection);\n            DynamicTheme.selectionChanged();\n            return true;"
+    ],
+    [
+      "    /** A role's color in the theme in use, or {@code stock} where the theme keeps Spotify's. */",
+      "    /** Update a selected dynamic palette without saving preferences or replacing a background file.\n     * Newly bound views and palette consumers see the new roles; already cached UI may need rebinding.\n     */\n    static boolean refreshDynamic(Context context, String kind, int accent) {\n        try {\n            if (!supported() || !DynamicPalette.enabled(kind)\n                    || !kind.equals(ThemeState.load(context).kind) || ThemeRoleMap.load().isEmpty()) return false;\n            Map<String, Integer> colors = DynamicPalette.roles(kind, accent);\n            if (roles.equals(colors)) return true;\n            Map<String, Integer> values = values(colors, true);\n            load(context.getApplicationContext(), values);\n            follow(colors, values, true);\n            return true;\n        } catch (Exception error) {\n            Log.w(TAG, \"Dynamic palette could not be applied\", error);\n            return false;\n        }\n    }\n\n    /** A role's color in the theme in use, or {@code stock} where the theme keeps Spotify's. */"
+    ],
+    [
+      "                ThemeBackground.applyTo(activity);",
+      "                if (!DynamicPalette.enabled(ThemeState.load(activity).kind)) ThemeBackground.applyTo(activity);"
+    ],
+    [
+      "        @Override public void onActivityResumed(Activity activity) {}\n        @Override public void onActivityPaused(Activity activity) {}",
+      "        @Override public void onActivityResumed(Activity activity) { DynamicTheme.resume(activity); }\n        @Override public void onActivityPaused(Activity activity) { DynamicTheme.pause(activity); }"
+    ],
+    [
+      "        @Override public void onActivityDestroyed(Activity activity) {}",
+      "        @Override public void onActivityDestroyed(Activity activity) { DynamicTheme.pause(activity); }"
+    ],
+    [
+      "            if (!supported()) return;",
+      "            if (!supported()) return;\n            LiveComposeSignal.install();"
+    ]
+  ],
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/settings/ThemeSettings.java": [
+    [
+      "                + \"Some screens and hardcoded colors keep Spotify's own colors.\"));",
+      "                + \"Some screens and hardcoded colors keep Spotify's own colors.\"));\n        content.addView(intro(activity, \"DefaultDynamic follows the playing cover. Static variants disable motion, not color changes. Light mode is experimental.\"));"
+    ],
+    [
+      "SpotifyStyle.text(context, name, 14, Color.WHITE, SpotifyStyle.Font.BOLD)",
+      "SpotifyStyle.text(context, name, 14, SpotifyStyle.foreground(), SpotifyStyle.Font.BOLD)"
+    ]
+  ],
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/theme/ComposeTheme.java": [
+    [
+      "    public static Object palette(Object stock) {",
+      "    public static Object palette(Object stock) {\n        LiveComposeSignal.read();"
+    ],
+    [
+      "    public static long surface(long stock) {",
+      "    public static long surface(long stock) {\n        LiveComposeSignal.read();"
+    ],
+    [
+      "    public static float scrimAlpha(float alpha) {",
+      "    public static float scrimAlpha(float alpha) {\n        LiveComposeSignal.read();"
+    ],
+    [
+      "    public static long iconTint(long tint) {",
+      "    public static long iconTint(long tint) {\n        LiveComposeSignal.read();"
+    ],
+    [
+      "            applyPrimitives();\n        } catch (RuntimeException e) {",
+      "            applyPrimitives();\n            LiveComposeSignal.changed();\n        } catch (RuntimeException e) {"
+    ]
+  ],
+  "patches/src/main/kotlin/app/spicetify/patches/spotify/theme/ThemeComposePatch.kt": [
+    [
+      "import app.morphe.patcher.extensions.InstructionExtensions.addInstructions",
+      "import app.morphe.patcher.extensions.InstructionExtensions.addInstructions\nimport app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction"
+    ],
+    [
+      "        // The enum's one instance method switches on the theme and returns its palette:",
+      "        // Locate Compose's generic snapshot state and structural policy from their own retained\n        // toString markers. Never invent obfuscated class/member names; ambiguity disables only\n        // live recomposition, leaving the verified Encore palette hooks intact.\n        val stateCandidates = mutableListOf<com.android.tools.smali.dexlib2.iface.ClassDef>()\n        val policyCandidates = mutableListOf<com.android.tools.smali.dexlib2.iface.ClassDef>()\n        classDefForEach { definition ->\n            for (method in definition.methods.filter { it.name == \"toString\" && it.parameterTypes.isEmpty() }) {\n                val strings = method.implementation?.instructions?.mapNotNull {\n                    ((it as? ReferenceInstruction)?.reference as? com.android.tools.smali.dexlib2.iface.reference.StringReference)?.string\n                }.orEmpty()\n                if (strings.any { it.startsWith(\"MutableState(value=\") }) stateCandidates.add(definition)\n                if (\"StructuralEqualityPolicy\" in strings) policyCandidates.add(definition)\n            }\n        }\n        val state = stateCandidates.distinctBy { it.type }.singleOrNull()\n        val policy = policyCandidates.distinctBy { it.type }.singleOrNull()\n        if (state != null && policy != null && !AccessFlags.ABSTRACT.isSet(state.accessFlags)) {\n            val constructor = state.methods.singleOrNull { method ->\n                method.name == \"<init>\" && method.parameterTypes.size == 2 &&\n                    method.parameterTypes[0].toString() == \"Ljava/lang/Object;\" &&\n                    method.parameterTypes[1].toString() in policy.interfaces\n            }\n            val policyField = policy.staticFields.singleOrNull { it.type == policy.type }\n            val getters = state.methods.filter {\n                !AccessFlags.STATIC.isSet(it.accessFlags) && !AccessFlags.BRIDGE.isSet(it.accessFlags) &&\n                    it.parameterTypes.isEmpty() && it.returnType == \"Ljava/lang/Object;\" && it.implementation != null\n            }\n            // component1 may call getValue. Prefer the actual read, not a delegating alias.\n            val getter = getters.singleOrNull { candidate ->\n                candidate.implementation!!.instructions.none {\n                    val called = (it as? ReferenceInstruction)?.reference as? MethodReference\n                    called != null && called.name != candidate.name && called.parameterTypes.isEmpty() &&\n                        called.returnType == \"Ljava/lang/Object;\" && getters.any { other -> other.name == called.name }\n                }\n            }\n            val setter = state.methods.singleOrNull {\n                !AccessFlags.STATIC.isSet(it.accessFlags) && !AccessFlags.BRIDGE.isSet(it.accessFlags) &&\n                    it.parameterTypes.map { parameter -> parameter.toString() } == listOf(\"Ljava/lang/Object;\") &&\n                    it.returnType == \"V\" && it.implementation != null\n            }\n            if (constructor != null && policyField != null && getter != null && setter != null) {\n                val binding = listOf(state.type, constructor.parameterTypes[1].toString(), policy.type,\n                    policyField.name, getter.name, setter.name).joinToString(\"|\")\n                mutableClassDefBy(\"Lapp/spicetify/extension/spotify/theme/LiveComposeSignal;\")\n                    .methods.single { it.name == \"binding\" }\n                    .replaceInstruction(0, \"const-string v0, \\\"$binding\\\"\")\n                log.info(\"DefaultDynamic: observable Compose snapshot binding found\")\n            } else {\n                log.warning(\"DefaultDynamic: Compose snapshot members ambiguous; live invalidation disabled\")\n            }\n        } else {\n            log.warning(\"DefaultDynamic: Compose snapshot state markers ambiguous; live invalidation disabled\")\n        }\n\n        // The enum's one instance method switches on the theme and returns its palette:"
+    ]
+  ],
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/settings/SpotifyStyle.java": [
+    [
+      "    static int field() {\n        return lighten(background(), 24);\n    }",
+      "    static int field() {\n        int base = background();\n        return onColor(base) == Color.BLACK ? blendTowardBlack(base, 12) : lighten(base, 24);\n    }\n\n    private static int blendTowardBlack(int color, int amount) {\n        return Color.rgb(Math.max(0, Color.red(color) - amount), Math.max(0, Color.green(color) - amount),\n                Math.max(0, Color.blue(color) - amount));\n    }\n\n    static int foreground() { return onColor(background()); }\n    static int secondary() { return foreground() == Color.BLACK ? 0xff3d3d3d : SUBDUED; }\n    static int outline() { return foreground() == Color.BLACK ? 0xff616161 : OUTLINE; }\n    static int divider() { return foreground() == Color.BLACK ? 0xffd5d5d5 : DIVIDER; }"
+    ],
+    [
+      "        TextView heading = text(context, title, 18, Color.WHITE, Font.TITLE);",
+      "        TextView heading = text(context, title, 18, onColor(surface()), Font.TITLE);"
+    ],
+    [
+      "        TextView message = text(context, \"Restart Spotify to apply your changes.\", 15, Color.WHITE, Font.REGULAR);",
+      "        TextView message = text(context, \"Restart Spotify to apply your changes.\", 15, foreground(), Font.REGULAR);"
+    ],
+    [
+      "selected ? Color.WHITE : OUTLINE);",
+      "selected ? foreground() : outline());"
+    ],
+    [
+      "        TextView heading = text(context, title, 20, Color.WHITE, Font.TITLE);",
+      "        TextView heading = text(context, title, 20, foreground(), Font.TITLE);"
+    ],
+    [
+      "        line.setBackgroundColor(DIVIDER);",
+      "        line.setBackgroundColor(divider());"
+    ],
+    [
+      "        TextView view = text(context, value, 14, SUBDUED, Font.REGULAR);",
+      "        TextView view = text(context, value, 14, secondary(), Font.REGULAR);"
+    ],
+    [
+      "pill(context, field(), SUBDUED, 2, 52, 32)",
+      "pill(context, field(), secondary(), 2, 52, 32)"
+    ],
+    [
+      "thumb(context, SUBDUED, 16)",
+      "thumb(context, secondary(), 16)"
+    ],
+    [
+      "        box.setTextColor(Color.WHITE);",
+      "        box.setTextColor(foreground());"
+    ],
+    [
+      "        radio.setTextColor(Color.WHITE);",
+      "        radio.setTextColor(foreground());"
+    ],
+    [
+      "button.setTextColor(primary ? onColor(accent()) : Color.WHITE);",
+      "button.setTextColor(primary ? onColor(accent()) : foreground());"
+    ],
+    [
+      "primary ? 0 : OUTLINE, primary ? 0 : 1",
+      "primary ? 0 : outline(), primary ? 0 : 1"
+    ],
+    [
+      "        input.setTextColor(Color.WHITE);\n        input.setHintTextColor(OUTLINE);",
+      "        input.setTextColor(foreground());\n        input.setHintTextColor(outline());"
+    ],
+    [
+      "            drawable.setTint(Color.WHITE);",
+      "            drawable.setTint(foreground());"
+    ],
+    [
+      "text(context, \"←\", 24, Color.WHITE, Font.REGULAR)",
+      "text(context, \"←\", 24, foreground(), Font.REGULAR)"
+    ],
+    [
+      "labels.addView(text(context, title, 17, Color.WHITE, Font.REGULAR));",
+      "labels.addView(text(context, title, 17, foreground(), Font.REGULAR));"
+    ],
+    [
+      "text(context, description, 14, SUBDUED, Font.REGULAR)",
+      "text(context, description, 14, secondary(), Font.REGULAR)"
+    ],
+    [
+      "box.setButtonTintList(new ColorStateList(\n                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]}, new int[] {accent(), SUBDUED}));",
+      "box.setButtonTintList(new ColorStateList(\n                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]}, new int[] {accent(), secondary()}));"
+    ],
+    [
+      "radio.setButtonTintList(new ColorStateList(\n                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]}, new int[] {accent(), SUBDUED}));",
+      "radio.setButtonTintList(new ColorStateList(\n                new int[][] {new int[] {android.R.attr.state_checked}, new int[0]}, new int[] {accent(), secondary()}));"
+    ],
+    [
+      "        root.setBackgroundColor(background());",
+      "        root.setBackgroundColor(background());\n        // Dialog content is constructed before show(). Its WindowInsetsController is not\n        // guaranteed to exist yet. View flags are valid on the unattached root and are\n        // propagated when it is attached. Leave the stock dark-theme path untouched.\n        if (foreground() == Color.BLACK || onColor(surface()) == Color.BLACK) {\n            int flags = root.getSystemUiVisibility();\n            if (Build.VERSION.SDK_INT >= 23 && onColor(surface()) == Color.BLACK) {\n                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;\n            }\n            if (Build.VERSION.SDK_INT >= 26 && foreground() == Color.BLACK) {\n                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;\n            }\n            root.setSystemUiVisibility(flags);\n        }"
+    ]
+  ],
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/settings/SpotifySheet.java": [
+    [
+      "SpotifyStyle.text(context, title, 22, Color.WHITE, SpotifyStyle.Font.TITLE)",
+      "SpotifyStyle.text(context, title, 22, SpotifyStyle.foreground(), SpotifyStyle.Font.TITLE)"
+    ],
+    [
+      "SpotifyStyle.text(context, message, 16, Color.WHITE, SpotifyStyle.Font.REGULAR)",
+      "SpotifyStyle.text(context, message, 16, SpotifyStyle.foreground(), SpotifyStyle.Font.REGULAR)"
+    ]
+  ],
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/settings/MarketplaceSettings.java": [
+    [
+      "SpotifyStyle.text(screen, label, 14, Color.WHITE, SpotifyStyle.Font.REGULAR)",
+      "SpotifyStyle.text(screen, label, 14, SpotifyStyle.foreground(), SpotifyStyle.Font.REGULAR)"
+    ],
+    [
+      "tab.setTextColor(selected ? SpotifyStyle.onColor(SpotifyStyle.accent()) : Color.WHITE);",
+      "tab.setTextColor(selected ? SpotifyStyle.onColor(SpotifyStyle.accent()) : SpotifyStyle.foreground());"
+    ],
+    [
+      "SpotifyStyle.text(getContext(), \"\", 17, Color.WHITE, SpotifyStyle.Font.REGULAR)",
+      "SpotifyStyle.text(getContext(), \"\", 17, SpotifyStyle.foreground(), SpotifyStyle.Font.REGULAR)"
+    ],
+    [
+      "SpotifyStyle.text(getContext(), \"\", 14, SpotifyStyle.SUBDUED, SpotifyStyle.Font.REGULAR)",
+      "SpotifyStyle.text(getContext(), \"\", 14, SpotifyStyle.secondary(), SpotifyStyle.Font.REGULAR)"
+    ],
+    [
+      "title = line(context, 17, Color.WHITE, 1);",
+      "title = line(context, 17, SpotifyStyle.foreground(), 1);"
+    ],
+    [
+      "byline = line(context, 14, SpotifyStyle.SUBDUED, 1);",
+      "byline = line(context, 14, SpotifyStyle.secondary(), 1);"
+    ],
+    [
+      "description = line(context, 14, SpotifyStyle.SUBDUED, 2);",
+      "description = line(context, 14, SpotifyStyle.secondary(), 2);"
+    ]
+  ],
+  "extensions/extension/src/main/java/app/spicetify/extension/spotify/settings/SpicetifySettingsScreen.java": [
+    [
+      "        if (InstalledPatches.themeColors()) ThemeSettings.build(this, content);",
+      "        if (InstalledPatches.themeColors()) {\n            ThemeSettings.build(this, content);\n            if (app.spicetify.extension.spotify.theme.ThemeRuntime.supported()) {\n                SpotifyStyle.actionRow(content, \"Now Playing Studio\",\n                        \"Lyrics, album ambience and track-analysis visualizer\", view -> StudioScreen.open(activity));\n            }\n        }"
+    ]
+  ]
+}

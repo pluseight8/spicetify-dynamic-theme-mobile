@@ -39,6 +39,7 @@ public final class StudioLyricsView extends ListView {
     public void follow(boolean value) { follow=value; }
 
     public void position(long millis) {
+        if(position==millis && active>=0)return;
         position=millis;
         int next=lyrics == null ? -1 : lyrics.active(millis);
         if(next!=active) {

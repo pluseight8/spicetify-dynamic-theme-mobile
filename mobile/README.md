@@ -4,6 +4,10 @@ This module overlays DefaultDynamic onto a pinned revision of
 [Spicetify Android / Morphe patches](https://github.com/spicetify/morphe-patches).
 It is not a desktop CSS theme, an APK, or a separately loadable Marketplace extension.
 
+## Optional companion
+
+See [STUDIO.md](STUDIO.md) for the independent native Lyrics, Ambience and Visualizer screen, sources and limitations.
+
 ## Target and implementation
 
 - Spotify 9.2.4.2644 ARM64; Android 11+.

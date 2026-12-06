@@ -2,7 +2,6 @@ package app.spicetify.extension.spotify.studio;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.View;
@@ -34,20 +33,21 @@ public final class StudioVisualizerView extends View {
     @Override protected void onDraw(Canvas c) {
         super.onDraw(c);
         if (!available) return;
-        float w=getWidth(), h=getHeight(), cx=w/2, cy=h/2;
+        float w=getWidth(), h=getHeight(), cx=w/2, cy=h/2, side=Math.min(w,h);
+        if(side<=0)return;
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setColor(accent);
         if (ring) {
             float radius = Math.min(w,h)*(.22f+.055f*pulse);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(2f,w*.008f));
+            paint.setStrokeWidth(Math.max(2f,side*.008f));
             paint.setAlpha(90);
-            c.drawCircle(cx,cy,radius+w*.035f*pulse,paint);
+            c.drawCircle(cx,cy,radius+side*.035f*pulse,paint);
             paint.setAlpha(255);
             c.drawCircle(cx,cy,radius,paint);
             for (int i=0;i<12;i++) {
                 double a=(i/12.0)*Math.PI*2-Math.PI/2;
-                float r0=radius+w*.035f, r1=r0+Math.min(w,h)*.15f*(float)Math.sqrt(display[i]);
+                float r0=radius+side*.035f, r1=r0+Math.min(w,h)*.15f*(float)Math.sqrt(display[i]);
                 paint.setAlpha(180+Math.round(75*display[i]));
                 c.drawLine(cx+(float)Math.cos(a)*r0,cy+(float)Math.sin(a)*r0,
                         cx+(float)Math.cos(a)*r1,cy+(float)Math.sin(a)*r1,paint);
@@ -55,10 +55,10 @@ public final class StudioVisualizerView extends View {
             paint.setStyle(Paint.Style.FILL);
             for (int i=0;i<24;i++) {
                 double a=(i/24.0)*Math.PI*2;
-                float r=radius+w*.09f+w*.12f*display[i%12];
+                float r=radius+side*.09f+side*.12f*display[i%12];
                 paint.setAlpha(Math.round(200*pulse));
                 c.drawCircle(cx+(float)Math.cos(a)*r,cy+(float)Math.sin(a)*r,
-                        1.5f+w*.004f*display[i%12],paint);
+                        1.5f+side*.004f*display[i%12],paint);
             }
         } else {
             paint.setStyle(Paint.Style.FILL);

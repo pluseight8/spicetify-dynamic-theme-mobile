@@ -39,7 +39,7 @@ public final class StudioData implements AutoCloseable {
     }
     public String track() { return track; }
 
-    /** Only explicit UI actions call this. No scraping, polling, retries or alternate service. */
+    /** Manual UI action or explicitly enabled foreground auto-load, once per track/tab. */
     public void request(String id, boolean lyrics, Result result) {
         if (closed.get() || id == null || !id.equals(track) || !id.equals(trackId(id))) {
             result.failed("Current Spotify track is not confirmed by the player bridge."); return;

@@ -46,7 +46,7 @@ public final class StudioGlowView extends View {
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         StudioArtwork art = artwork;
-        if (art == null) return;
+        if (art == null || getWidth() <= 0 || getHeight() <= 0) return;
         float size = Math.min(getWidth(), getHeight()) * .70f;
         float cx = getWidth() / 2f, cy = getHeight() / 2f;
         cover.set(cx-size/2, cy-size/2, cx+size/2, cy+size/2);

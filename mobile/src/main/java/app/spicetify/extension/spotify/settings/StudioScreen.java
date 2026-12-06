@@ -18,8 +18,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.service.media.MediaBrowserService;
 import android.view.Gravity;
-import android.view.View;
-import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
@@ -27,7 +25,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.Toast;
 import app.spicetify.extension.spotify.extensions.StudioData;
 import app.spicetify.extension.spotify.studio.StudioAnalysis;
 import app.spicetify.extension.spotify.studio.StudioGlowView;
@@ -39,6 +36,7 @@ import app.spicetify.extension.spotify.theme.ThemeRuntime;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /** A separate native Now Playing companion screen; never replaces Spotify's own player. */
 final class StudioScreen implements Application.ActivityLifecycleCallbacks {
@@ -58,6 +56,7 @@ final class StudioScreen implements Application.ActivityLifecycleCallbacks {
     private final SeekBar seek;
     private final Button play;
     private StudioData data;
+    private Future<?> artworkTask;
     private MediaBrowser browser;
     private MediaController controller;
     private MediaController.Callback callback;
@@ -68,6 +67,8 @@ final class StudioScreen implements Application.ActivityLifecycleCallbacks {
     private String track, metaKey;
     private int generation, artworkGeneration, connection, mode;
     private boolean closed, resumed=true, dragging, ring=true, ambience=true, autoFollow=true;
+    private boolean autoLoad;
+    private String attemptedLyrics, attemptedAnalysis;
     private final Runnable tick=new Runnable(){@Override public void run(){
         if(closed||!resumed||!dialog.isShowing())return;
         refreshPosition();
@@ -88,6 +89,7 @@ final class StudioScreen implements Application.ActivityLifecycleCallbacks {
         host=activity;
         dialog=new Dialog(activity,android.R.style.Theme_Material_NoActionBar);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        autoLoad=host.getSharedPreferences("defaultdynamic_studio",Context.MODE_PRIVATE).getBoolean("auto_load",false);
         background=ThemeRuntime.color("main",0xff0a0a0a)|0xff000000;
         boolean light=Color.luminance(background)>.4f;
         foreground=light?0xff161616:0xfff5f5f5;
@@ -142,6 +144,14 @@ final class StudioScreen implements Application.ActivityLifecycleCallbacks {
     private TextView text(String value,int sp,int color){TextView t=new TextView(host);t.setText(value);t.setTextSize(sp);t.setTextColor(color);return t;}
     private Button button(String text,Runnable action){
         Button b=new Button(host);b.setText(text);b.setAllCaps(false);b.setTextColor(foreground);
+        b.setTextSize(13); b.setMinWidth(0); b.setMinimumWidth(0);
+        b.setPadding(dp(7),dp(8),dp(7),dp(8));
+        GradientDrawable shape=new GradientDrawable();
+        shape.setColor(Color.luminance(background)>.4f?0xffe6e6e6:0xff262626);
+        shape.setCornerRadius(dp(12));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(Color.luminance(background)>.4f?0x22000000:0x33ffffff),
+                shape,null));
         b.setOnClickListener(v->action.run());return b;
     }
     private int readable(int c){
@@ -151,6 +161,11 @@ final class StudioScreen implements Application.ActivityLifecycleCallbacks {
         return foreground;
     }
 
+    private void control(String label,Runnable action){
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
+        params.setMargins(dp(2),dp(2),dp(2),dp(2));
+        controls.addView(button(label,action),params);
+    }
     private void select(int next){
         mode=next;
         tabs.removeAllViews();
@@ -162,22 +177,49 @@ final class StudioScreen implements Application.ActivityLifecycleCallbacks {
         panel.removeAllViews();controls.removeAllViews();
         if(mode==0){
             panel.addView(lyricsView,new FrameLayout.LayoutParams(-1,-1));
-            controls.addView(button("Spotify lyrics",()->request(true)));
-            controls.addView(button("Import TTML/LRC",this::importLyrics));
-            controls.addView(button(autoFollow?"Follow: on":"Follow: off",()->{autoFollow=!autoFollow;lyricsView.follow(autoFollow);select(0);}));
+            control("Spotify lyrics",()->request(true));
+            control("Import TTML/LRC",this::importLyrics);
+            control(autoFollow?"Follow: on":"Follow: off",()->{autoFollow=!autoFollow;lyricsView.follow(autoFollow);select(0);});
             status.setText(lyrics==null?"Load available Spotify lyrics or import your own TTML/LRC.":"Tap a timed line to seek.");
         }else if(mode==1){
             panel.addView(glow,new FrameLayout.LayoutParams(-1,-1));
-            controls.addView(button(ambience?"Glow: on":"Glow: off",()->{ambience=!ambience;glow.glow(ambience);select(1);}));
+            control(ambience?"Glow: on":"Glow: off",()->{ambience=!ambience;glow.glow(ambience);select(1);});
             status.setText("Album-art glow • native companion view");
         }else{
             panel.addView(visualizer,new FrameLayout.LayoutParams(-1,-1));
-            controls.addView(button("Load analysis",()->request(false)));
-            controls.addView(button(ring?"Ring":"Pitch bars",()->{ring=!ring;visualizer.ring(ring);select(2);}));
+            control("Load analysis",()->request(false));
+            control(ring?"Ring":"Pitch bars",()->{ring=!ring;visualizer.ring(ring);select(2);});
             status.setText(analysis==null?"Load this track's available audio analysis. No microphone is used.":"Analysis-driven loudness and 12 pitch classes; not a live FFT.");
         }
+        if(mode!=1) control(autoLoad?"Auto: on":"Auto: off",this::toggleAuto);
         lyricsView.colors(foreground,secondary,accent);visualizer.accent(accent);
-        refreshPosition();
+        refreshPosition();maybeAuto();
+    }
+
+    private void toggleAuto(){
+        if(autoLoad){
+            autoLoad=false;
+            host.getSharedPreferences("defaultdynamic_studio",Context.MODE_PRIVATE).edit().putBoolean("auto_load",false).apply();
+            select(mode);return;
+        }
+        new android.app.AlertDialog.Builder(host).setTitle("Load track data automatically?")
+                .setMessage("Studio will request lyrics or audio analysis from Spotify only while the matching tab is open. It will not use Spicy Lyrics servers or the microphone. Local imports take priority.")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Enable",(d,w)->{
+                    if(closed)return;
+                    autoLoad=true;attemptedLyrics=null;attemptedAnalysis=null;
+                    host.getSharedPreferences("defaultdynamic_studio",Context.MODE_PRIVATE).edit().putBoolean("auto_load",true).apply();
+                    select(mode);
+                }).show();
+    }
+
+    private void maybeAuto(){
+        if(closed||!resumed||!autoLoad||data==null||track==null)return;
+        if(mode==0&&lyrics==null&&!track.equals(attemptedLyrics)&&!local().contains(track)){
+            attemptedLyrics=track;request(true);
+        }else if(mode==2&&analysis==null&&!track.equals(attemptedAnalysis)){
+            attemptedAnalysis=track;request(false);
+        }
     }
 
     private void start(){
@@ -242,7 +284,8 @@ final class StudioScreen implements Application.ActivityLifecycleCallbacks {
         updateTrack();
         final int request=++artworkGeneration;
         final MediaMetadata snapshot=value;
-        work.execute(()->{
+        if(artworkTask!=null)artworkTask.cancel(true);
+        artworkTask=work.submit(()->{
             StudioArtwork result=null;
             try{if(snapshot!=null)result=StudioArtwork.load(snapshot);}catch(Exception|OutOfMemoryError ignored){}
             StudioArtwork art=result;
@@ -265,11 +308,11 @@ final class StudioScreen implements Application.ActivityLifecycleCallbacks {
         String id=confirmedTrack();
         if(Objects.equals(id,track))return;
         resetContent();track=id;
-        if(id!=null)loadLocal(id);
+        if(id!=null){loadLocal(id);maybeAuto();}
     }
 
     private void resetContent(){
-        generation++;lyrics=null;analysis=null;lyricsView.lyrics(null);visualizer.update(null,0,false);
+        generation++;attemptedLyrics=null;attemptedAnalysis=null;lyrics=null;analysis=null;lyricsView.lyrics(null);visualizer.update(null,0,false);
         if(mode==0)status.setText("Load available Spotify lyrics or import your own TTML/LRC.");
         if(mode==2)status.setText("Load this track's audio analysis.");
     }
@@ -290,7 +333,7 @@ final class StudioScreen implements Application.ActivityLifecycleCallbacks {
     private void refreshPosition(){
         long p=position(),d=duration();
         play.setText(playing()?"Pause":"Play");
-        if(!dragging&&d>0)seek.setProgress((int)Math.min(1000,p*1000.0/d));
+        if(!dragging)seek.setProgress(d>0?(int)Math.min(1000,p*1000.0/d):0);
         seek.setEnabled(controller!=null&&d>0&&hasAction(PlaybackState.ACTION_SEEK_TO));
         clock.setText(format(p)+" / "+format(d));
         if(mode==0)lyricsView.position(p);
@@ -382,6 +425,7 @@ final class StudioScreen implements Application.ActivityLifecycleCallbacks {
 
     private void suspend(){
         resumed=false;generation++;artworkGeneration++;main.removeCallbacksAndMessages(null);
+        if(artworkTask!=null){artworkTask.cancel(true);artworkTask=null;}
         disconnect();if(data!=null){data.close();data=null;}
     }
     private void close(){
